@@ -7,13 +7,16 @@ info:
     name: MIT
     identifier: MIT
 servers:
-  - url: http://localhost:3010/api/v1
+  - url: http://localhost:3010
     description: Local
 security: []
 tags:
   - name: health
+    description: Service liveness endpoints
+  - name: chat
+    description: Live room messaging and AI copilot reply suggestions
 paths:
-  /health:
+  /api/v1/health:
     get:
       tags: [health]
       operationId: getHealth
@@ -27,7 +30,84 @@ paths:
                 $ref: "#/components/schemas/HealthResponse"
         "500":
           $ref: "#/components/responses/Error"
+  /api/v1/rooms/{roomId}/messages:
+    parameters:
+      - $ref: "#/components/parameters/RoomId"
+    get:
+      tags: [chat]
+      operationId: listRoomMessages
+      summary: List bounded recent messages for a chat room
+      responses:
+        "200":
+          description: Room messages ordered chronologically
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatMessage"
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [chat]
+      operationId: postRoomMessage
+      summary: Post a new message to a room and broadcast it over Socket.IO
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateChatMessageRequest"
+      responses:
+        "201":
+          description: Message created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMessage"
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+  /api/v1/rooms/{roomId}/suggest-reply:
+    parameters:
+      - $ref: "#/components/parameters/RoomId"
+    post:
+      tags: [chat]
+      operationId: suggestRoomReply
+      summary: Generate AI copilot reply suggestions for the latest messages in a room
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuggestReplyRequest"
+      responses:
+        "200":
+          description: Suggested replies and summary from the AI copilot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuggestReplyResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "502":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
 components:
+  parameters:
+    RoomId:
+      name: roomId
+      in: path
+      required: true
+      description: Room identifier (e.g. general, engineering, ai-copilot)
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
   securitySchemes:
     bearerAuth:
       type: http
@@ -54,6 +134,74 @@ components:
         version:
           type: string
           example: 0.1.0
+    ChatTone:
+      type: string
+      enum: [concise, friendly, professional]
+    ChatMessage:
+      type: object
+      required: [id, roomId, sender, text, createdAt]
+      properties:
+        id:
+          type: string
+        roomId:
+          type: string
+        sender:
+          type: string
+        text:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    ChatMessageInput:
+      type: object
+      required: [sender, text]
+      properties:
+        sender:
+          type: string
+          minLength: 1
+          maxLength: 80
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    CreateChatMessageRequest:
+      type: object
+      required: [sender, text]
+      properties:
+        sender:
+          type: string
+          minLength: 1
+          maxLength: 80
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    SuggestReplyRequest:
+      type: object
+      properties:
+        tone:
+          $ref: "#/components/schemas/ChatTone"
+          default: concise
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ChatMessageInput"
+    SuggestReplyResponse:
+      type: object
+      required: [suggestions, summary, model, promptVersion]
+      properties:
+        suggestions:
+          type: array
+          items:
+            type: string
+        summary:
+          type: string
+        model:
+          type: string
+        promptVersion:
+          type: string
     ErrorEnvelope:
       type: object
       required: [error]
