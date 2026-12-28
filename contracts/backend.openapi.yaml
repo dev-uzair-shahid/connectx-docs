@@ -12,6 +12,8 @@ servers:
 security: []
 tags:
   - name: health
+  - name: presence
+  - name: attachments
 paths:
   /health:
     get:
@@ -25,6 +27,86 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
+        "500":
+          $ref: "#/components/responses/Error"
+  /presence:
+    get:
+      tags: [presence]
+      operationId: listPresence
+      summary: List active user presence states
+      responses:
+        "200":
+          description: Current presence records
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PresenceListResponse"
+        "500":
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [presence]
+      operationId: upsertPresence
+      summary: Create or update a user's presence status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PresenceUpsertRequest"
+      responses:
+        "200":
+          description: Updated presence record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PresenceUser"
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+  /attachments:
+    get:
+      tags: [attachments]
+      operationId: listAttachments
+      summary: List presigned attachment metadata items
+      parameters:
+        - name: roomId
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Optional room filter
+      responses:
+        "200":
+          description: Attachment metadata list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentListResponse"
+        "500":
+          $ref: "#/components/responses/Error"
+  /attachments/presign:
+    post:
+      tags: [attachments]
+      operationId: presignAttachment
+      summary: Validate file attachment metadata and generate AI summary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttachmentPresignRequest"
+      responses:
+        "201":
+          description: Attachment metadata validated and recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
         "500":
           $ref: "#/components/responses/Error"
 components:
@@ -54,6 +136,133 @@ components:
         version:
           type: string
           example: 0.1.0
+    PresenceUpsertRequest:
+      type: object
+      required: [userId, displayName, status]
+      properties:
+        userId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: user-1
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 80
+          example: Uzair Shahid
+        status:
+          type: string
+          enum: [online, away, offline]
+          example: online
+    PresenceUser:
+      type: object
+      required: [userId, displayName, status, updatedAt]
+      properties:
+        userId:
+          type: string
+          example: user-1
+        displayName:
+          type: string
+          example: Uzair Shahid
+        status:
+          type: string
+          enum: [online, away, offline]
+          example: online
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-12-28T05:30:00.000Z"
+    PresenceListResponse:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/PresenceUser"
+    AttachmentPresignRequest:
+      type: object
+      required: [roomId, filename, mimeType, sizeBytes]
+      properties:
+        roomId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: general
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: notes.md
+        mimeType:
+          type: string
+          minLength: 1
+          maxLength: 128
+          example: text/markdown
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 26214400
+          example: 1024
+        textPreview:
+          type: string
+          maxLength: 4000
+          example: "Meeting notes for sprint review."
+    AttachmentResponse:
+      type: object
+      required:
+        - attachmentId
+        - roomId
+        - filename
+        - mimeType
+        - sizeBytes
+        - category
+        - status
+        - summary
+        - safetyNote
+        - createdAt
+      properties:
+        attachmentId:
+          type: string
+          example: att_01J000000000
+        roomId:
+          type: string
+          example: general
+        filename:
+          type: string
+          example: notes.md
+        mimeType:
+          type: string
+          example: text/markdown
+        sizeBytes:
+          type: integer
+          example: 1024
+        category:
+          type: string
+          enum: [document, image, code, archive, other]
+          example: document
+        status:
+          type: string
+          enum: [ready]
+          example: ready
+        summary:
+          type: ["string", "null"]
+          example: "Markdown document (1024 bytes): Meeting notes for sprint review."
+        safetyNote:
+          type: string
+          example: "No executable or script indicators detected."
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-12-28T05:30:00.000Z"
+    AttachmentListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttachmentResponse"
     ErrorEnvelope:
       type: object
       required: [error]
