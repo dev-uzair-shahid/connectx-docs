@@ -12,6 +12,9 @@ servers:
 security: []
 tags:
   - name: health
+    description: Service liveness endpoints
+  - name: chat
+    description: AI copilot chat suggestions and summarization
 paths:
   /health:
     get:
@@ -25,6 +28,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
+        "500":
+          $ref: "#/components/responses/Error"
+  /api/v1/chat/suggest:
+    post:
+      tags: [chat]
+      operationId: suggestChatReplies
+      summary: Generate tone-aware AI reply suggestions and a concise thread summary
+      security:
+        - internalApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatSuggestRequest"
+      responses:
+        "200":
+          description: Suggested replies and thread summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatSuggestResponse"
+        "401":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
         "500":
           $ref: "#/components/responses/Error"
 components:
@@ -55,6 +84,52 @@ components:
         version:
           type: string
           example: 0.1.0
+    ChatTone:
+      type: string
+      enum: [concise, friendly, professional]
+    ChatMessageInput:
+      type: object
+      required: [sender, text]
+      properties:
+        sender:
+          type: string
+          minLength: 1
+          maxLength: 80
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    ChatSuggestRequest:
+      type: object
+      required: [roomId, messages]
+      properties:
+        roomId:
+          type: string
+          minLength: 1
+          maxLength: 64
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ChatMessageInput"
+        tone:
+          $ref: "#/components/schemas/ChatTone"
+          default: concise
+    ChatSuggestResponse:
+      type: object
+      required: [suggestions, summary, model, promptVersion]
+      properties:
+        suggestions:
+          type: array
+          items:
+            type: string
+        summary:
+          type: string
+        model:
+          type: string
+        promptVersion:
+          type: string
     ErrorEnvelope:
       type: object
       required: [error]
