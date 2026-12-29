@@ -12,6 +12,7 @@ servers:
 security: []
 tags:
   - name: health
+  - name: attachments
 paths:
   /health:
     get:
@@ -25,6 +26,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
+        "500":
+          $ref: "#/components/responses/Error"
+  /api/v1/attachments/summarize:
+    post:
+      tags: [attachments]
+      operationId: summarizeAttachment
+      summary: Categorize and summarize attachment metadata and optional text preview
+      security:
+        - internalApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttachmentSummarizeRequest"
+      responses:
+        "200":
+          description: Attachment analysis and summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentSummarizeResponse"
+        "401":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
         "500":
           $ref: "#/components/responses/Error"
 components:
@@ -55,6 +82,51 @@ components:
         version:
           type: string
           example: 0.1.0
+    AttachmentSummarizeRequest:
+      type: object
+      required: [filename, mimeType, sizeBytes]
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: architecture-notes.md
+        mimeType:
+          type: string
+          minLength: 1
+          maxLength: 128
+          example: text/markdown
+        sizeBytes:
+          type: integer
+          minimum: 1
+          example: 2048
+        textPreview:
+          type: string
+          maxLength: 4000
+          example: "# ConnectX Presence\nLive status updates over /ws."
+    AttachmentSummarizeResponse:
+      type: object
+      required: [filename, category, summary, safetyNote, model, promptVersion]
+      properties:
+        filename:
+          type: string
+          example: architecture-notes.md
+        category:
+          type: string
+          enum: [document, image, code, archive, other]
+          example: document
+        summary:
+          type: string
+          example: "Markdown document (2048 bytes) describing live status updates over /ws."
+        safetyNote:
+          type: string
+          example: "No executable or script indicators detected."
+        model:
+          type: string
+          example: fake-model
+        promptVersion:
+          type: string
+          example: v1
     ErrorEnvelope:
       type: object
       required: [error]
